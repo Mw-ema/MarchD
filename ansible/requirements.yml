@@ -3,6 +3,3 @@ collections:
   # Provides pacman, aur modules, systemd, etc.
   - name: community.general
     version: ">=8.0.0"
-  # Provides git, file, template modules (core but explicit)
-  - name: ansible.builtin
-    version: ">=2.15.0"
