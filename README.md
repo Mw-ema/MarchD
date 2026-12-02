@@ -1,139 +1,151 @@
 # arch-setup — Post-Install Arch Linux Configuration
 
-Automated, idempotent setup for a fresh Arch Linux install with **awesomewm** (saimoomedits rice), **Material You SDDM theme**, and dotfiles from [saimoomedits/dotfiles](https://github.com/saimoomedits/dotfiles).
+Automated setup for a fresh Arch Linux install with **bspwm** (janleigh rice), **Material You SDDM theme**, and dotfiles from [janleigh/dotfiles](https://github.com/janleigh/dotfiles).
 
 ## Quick Start
 
-### Option 1: One-liner (recommended)
-```bash
-curl -fsSL https://raw.githubusercontent.com/Mw-ema/MarchD/main/arch-setup/bootstrap.sh | bash
-```
+### Option 1: Pure Bash Script (Recommended — No Ansible Required)
 
-### Option 2: Clone and run
 ```bash
+# Fresh install on VM or bare metal:
 git clone https://github.com/Mw-ema/MarchD
 cd MarchD/arch-setup
+chmod +x install-bspwm.sh
+./install-bspwm.sh
+```
+
+### Option 2: Ansible Version (Legacy — awesomewm)
+
+```bash
+# Requires ansible-core
+git clone https://github.com/Mw-ema/MarchD
+cd MarchD/arch-setup
+chmod +x bootstrap.sh
 ./bootstrap.sh
 ```
 
-## What It Does
+---
+
+## What It Does (bspwm Edition)
 
 | Component | Description |
 |-----------|-------------|
 | **Base System** | Packages, user, sudo, fish shell, locale, timezone, services |
-| **AUR** | Installs `paru` + your AUR packages |
-| **awesomewm** | Window manager + saimoomedits rice (theme, bar, control center, lockscreen) |
+| **AUR** | Installs `paru` + AUR packages |
+| **bspwm** | Binary space partitioning WM + janleigh rice |
+| **sxhkd** | Hotkey daemon with janleigh keybindings |
+| **eww** | Rust-based bar (bar, control center, notification center, exit screen) |
+| **polybar** | Alternative status bar (installed as backup) |
+| **picom** | Compositor with blur/shadows |
+| **rofi** | App launcher |
+| **dunst** | Notifications |
+| **jgmenu** | Right-click application menu |
+| **cava** | Terminal audio visualizer |
+| **mpDris2** | MPD MPRIS integration |
 | **SDDM** | Material You inspired custom theme |
-| **Dotfiles** | Clones saimoomedits/dotfiles, deploys via GNU Stow |
+| **Dotfiles** | Clones janleigh/dotfiles, links configs |
+
+---
 
 ## Requirements
 
-- Fresh Arch Linux install (base + linux + linux-firmware + base-devel + networkmanager)
+- Fresh Arch Linux install (`base linux linux-firmware base-devel networkmanager`)
 - User with `sudo` access
 - Internet connection
 
+---
+
 ## Configuration
 
-Edit `ansible/group_vars/all.yml` before running:
+Edit variables at the top of `install-bspwm.sh`:
 
-```yaml
-arch_user: "muema"                    # Your username
-arch_shell: "fish"                    # fish, zsh, or bash
-arch_dotfiles_repo: "https://github.com/saimoomedits/dotfiles"
-arch_dotfiles_branch: "main"
-arch_display_manager: "sddm"          # sddm, ly, gdm, or auto-login
-arch_sddm_theme: "material-you"       # Custom Material You theme
-arch_packages_official: [...]         # Your pacman packages
-arch_packages_aur: [...]              # Your AUR packages
-arch_dotfiles_stow_dirs:              # Dirs in dotfiles to stow
-  - awesome
-  - alacritty
-  - fish
-  - gtk-3.0
-  - mpDris2
-  - zathura
-  - scripts
-  - fonts
+```bash
+ARCH_USER="muema"                    # Your username
+ARCH_FULLNAME="Muema"                # Full name
+ARCH_SHELL="fish"                    # fish, zsh, or bash
+ARCH_TIMEZONE="UTC"                  # e.g., America/New_York
+ARCH_LOCALE="en_US.UTF-8"            # System locale
+ARCH_KEYBOARD="us"                   # Keyboard layout
+ARCH_DOTFILES_REPO="https://github.com/janleigh/dotfiles"
+ARCH_DOTFILES_BRANCH="main"
+ARCH_GPU_DRIVER="amd"                # amd, intel, or nvidia
 ```
 
-## Dotfiles Structure (saimoomedits)
+---
 
-The dotfiles repo has this structure:
+## Dotfiles Structure (janleigh)
 
 ```
 dotfiles/
-├── .config/
-│   ├── awesome/          # Complete awesomewm rice
-│   │   ├── rc.lua
-│   │   ├── theme/        # Dynamic theme with dark/light schemes
-│   │   ├── layout/       # Bar, control center, lockscreen
-│   │   ├── helpers/      # Utility functions
-│   │   ├── images/       # Wallpapers, icons, layouts
-│   │   └── ...
-│   ├── alacritty/        # Terminal config
-│   ├── fish/             # Fish shell config
-│   ├── gtk-3.0/          # GTK theme
-│   ├── mpDris2/          # MPD MPRIS integration
-│   └── zathura/          # Document viewer
-├── extras/
-│   ├── scripts/          # ~/.local/bin scripts
-│   └── fonts/            # ~/.local/share/fonts
-└── .gitmodules           # Submodules (if any)
+├── bin/                    # ~/.local/bin scripts
+├── cfg/
+│   ├── alacritty/          # Terminal
+│   ├── bspwm/              # WM config + assets
+│   │   ├── bspwmrc
+│   │   ├── scripts/
+│   │   └── assets/         # Wallpapers
+│   ├── cava/               # Audio visualizer
+│   ├── dunst/              # Notifications
+│   ├── eww/                # Bar widgets (bar, control center, exit screen)
+│   │   ├── src/yuck/       # Widget definitions
+│   │   └── src/scss/       # Styling
+│   ├── jgmenu/             # Right-click menu
+│   ├── mpDris2/            # MPD MPRIS
+│   ├── picom/              # Compositor
+│   ├── rofi/               # App launcher
+│   ├── starship/           # Prompt
+│   └── sxhkd/              # Hotkeys
+├── etc/                    # System configs
+└── .gitmodules
 ```
 
-## Features from saimoomedits Rice
+---
 
-- **Dynamic theming** — Dark/light color schemes (grey, blue, pink, green)
-- **Vertical bar** — Left-side bar with taglist, battery, clock, control center toggle
-- **Control Center** — Music, sliders (brightness/volume), services, session control
-- **Lockscreen** — Beautiful lockscreen with password prompt, clock, profile
-- **Tag/Task previews** — Using bling library
-- **Material Icons** — Round and Outlined icon fonts
-- **Custom wallpapers** — Per-theme wallpapers
+## Features from janleigh Rice
 
-## Running Specific Tags
+- **eww bar** — Top bar with workspaces, clock, system modules
+- **Control Center** — Quick settings (WiFi, Bluetooth, volume, brightness)
+- **Notification Center** — Notification history
+- **Exit Screen** — Logout, reboot, shutdown, lock
+- **Custom keybindings** — Tabbed terminals, app menu, window management
+- **Dynamic theming** — Consistent colors across all components
+- **bspwm rules** — Auto-desktop assignment for apps
 
-```bash
-# Run only base system setup
-ansible-playbook playbook.yml --ask-become-pass --tags base
+---
 
-# Run only AUR packages
-ansible-playbook playbook.yml --ask-become-pass --tags aur
+## Keybindings (super = Windows Key)
 
-# Run only awesomewm config
-ansible-playbook playbook.yml --ask-become-pass --tags awesomewm
+| Key | Action |
+|-----|--------|
+| `super + Return` | Terminal (alacritty in tabbed) |
+| `super + d` | App menu |
+| `super + space` | rofi drun |
+| `super + q` | Close window |
+| `super + shift + q` | Kill window |
+| `super + 1-5` | Switch desktop |
+| `super + h/j/k/l` | Focus window |
+| `super + shift + h/j/k/l` | Resize window |
+| `super + c` | Toggle floating |
+| `super + f` | Toggle fullscreen |
+| `super + shift + b` | Toggle bar |
+| `super + shift + d/c` | Control center |
+| `super + shift + n` | Notification center |
+| `super + shift + i` | Info center |
+| `super + Escape` | Exit screen |
+| `Print` | Screenshot (selection) |
+| `super + Print` | Screenshot (full) |
 
-# Run only dotfiles deployment
-ansible-playbook playbook.yml --ask-become-pass --tags dotfiles
-
-# Run only SDDM theme
-ansible-playbook playbook.yml --ask-become-pass --tags display-manager
-
-# Dry run (check what would change)
-ansible-playbook playbook.yml --ask-become-pass --check --diff
-```
-
-## Re-running / Updating
-
-The playbook is **idempotent** — safe to re-run anytime:
-
-```bash
-# Pull latest dotfiles and re-apply
-cd ~/.local/share/arch-setup
-git pull
-cd ansible
-ansible-playbook playbook.yml --ask-become-pass
-```
+---
 
 ## GPU Drivers
 
-Edit `arch_gpu_driver` in `group_vars/all.yml`:
+Edit `ARCH_GPU_DRIVER` in the script:
 
-```yaml
-arch_gpu_driver: "amd"   # amd, intel, or nvidia
+```bash
+ARCH_GPU_DRIVER="amd"    # amd, intel, or nvidia
 ```
 
-Packages for each are included in `arch_packages_official`.
+---
 
 ## Troubleshooting
 
@@ -143,57 +155,84 @@ systemctl status sddm
 journalctl -u sddm -f
 ```
 
-### awesomewm config errors
+### bspwm doesn't start
 ```bash
-awesome -k  # Test config syntax
+# Check logs
+journalctl -u sddm -f
+# Test config
+bspc config
+```
+
+### eww not building
+```bash
+# Install rust and rebuild
+paru -S rustup
+rustup default stable
+cd ~/.dotfiles/cfg/eww && cargo build --release
 ```
 
 ### Dotfiles not linking
 ```bash
-cd ~/.local/share/arch-setup
-stow -v -d .dotfiles -t ~ awesome alacritty fish gtk-3.0 mpDris2 zathura
-stow -v -d .dotfiles/extras -t ~/.local/bin scripts
-stow -v -d .dotfiles/extras -t ~/.local/share/fonts fonts
+cd ~/.dotfiles
+git pull
+# Re-link manually
+ln -sf ~/.dotfiles/cfg/bspwm ~/.config/bspwm
+ln -sf ~/.dotfiles/cfg/sxhkd ~/.config/sxhkd
+# ... etc
 fc-cache -fv
 ```
 
-### Permission denied on bootstrap
+### Permission denied
 ```bash
-chmod +x bootstrap.sh
-./bootstrap.sh
+chmod +x install-bspwm.sh
+./install-bspwm.sh
 ```
 
-### MPD not starting (music widget)
+### MPD not starting
 ```bash
 systemctl --user enable --now mpd
 mpc update
 ```
 
-## Customization
+---
 
-### Add/Remove Packages
-Edit `arch_packages_official` and `arch_packages_aur` in `group_vars/all.yml`.
+## Re-running / Updating
 
-### Change Display Manager
-```yaml
-arch_display_manager: "ly"        # Lightweight TUI DM
-# or
-arch_display_manager: "auto-login"  # No DM, boot straight to awesomewm
+The script is **idempotent-ish** — safe to re-run to update packages/dotfiles:
+
+```bash
+cd ~/MarchD/arch-setup
+git pull
+./install-bspwm.sh
 ```
 
-### Change SDDM Theme
-```yaml
-arch_sddm_theme: "breeze"         # Default breeze
-arch_sddm_theme: "catppuccin"     # Requires sddm-theme-catppuccin-git from AUR
-arch_sddm_theme: "material-you"   # Custom Material You theme (default)
+For dotfiles only:
+```bash
+cd ~/.dotfiles && git pull
+# Re-link configs
+for d in bspwm sxhkd picom rofi dunst eww cava mpDris2 starship jgmenu alacritty; do
+  rm -rf ~/.config/$d && ln -sf ~/.dotfiles/cfg/$d ~/.config/$d
+done
+fc-cache -fv
 ```
 
-### Change Color Scheme (awesomewm)
-Edit `~/.config/awesome/theme/ui_vars.lua` after deployment:
-```lua
-color_scheme = "dark"  -- or "light"
--- Accent colors: "grey", "blue" (dark), "pink", "green" (light)
+---
+
+## Legacy: Ansible + awesomewm
+
+The original Ansible-based setup with saimoomedits awesomewm rice is still available:
+
+```bash
+cd MarchD/arch-setup
+./bootstrap.sh
 ```
+
+Uses:
+- `ansible/playbook.yml` — Main playbook
+- `ansible/group_vars/all.yml` — Configuration
+- `ansible/roles/*` — Modular roles
+
+---
 
 ## License
 
