@@ -1,0 +1,240 @@
+---
+# Display Manager role: Configure SDDM (or Ly, GDM, auto-login)
+
+- name: Install SDDM
+  community.general.pacman:
+    name:
+      - sddm
+      - qt6-declarative
+      - qt6-svg
+    state: present
+    extra_args: "--needed --noconfirm"
+  when: arch_display_manager == "sddm"
+
+- name: Install Ly
+  community.general.pacman:
+    name:
+      - ly
+    state: present
+    extra_args: "--needed --noconfirm"
+  when: arch_display_manager == "ly"
+
+- name: Install GDM
+  community.general.pacman:
+    name:
+      - gdm
+    state: present
+    extra_args: "--needed --noconfirm"
+  when: arch_display_manager == "gdm"
+
+- name: Configure SDDM
+  block:
+    - name: Create sddm.conf.d directory
+      ansible.builtin.file:
+        path: /etc/sddm.conf.d
+        state: directory
+        mode: "0755"
+
+    - name: Deploy Material You SDDM theme
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../../files/sddm-theme-material-you/"
+        dest: /usr/share/sddm/themes/material-you/
+        mode: "0644"
+      when: arch_sddm_theme == "material-you"
+
+    - name: Configure SDDM general settings
+      ansible.builtin.copy:
+        dest: /etc/sddm.conf.d/10-general.conf
+        content: |
+          [General]
+          # Input method
+          InputMethod=fcitx5
+          # Numlock
+          Numlock=on
+          # Session directory
+          SessionDir=/usr/share/wayland-sessions:/usr/share/xsessions
+          # Greeter
+          GreeterEnvironment=QT_WAYLAND_DISABLE_WINDOWDECORATION=1,QT_QPA_PLATFORM=wayland
+
+          [Theme]
+          # Current theme name
+          Current={{ arch_sddm_theme }}
+
+          [Users]
+          # Hide users
+          DefaultPath=/usr/local/bin:/usr/bin:/bin
+          HideUsers=
+          HideShells=/sbin/nologin,/bin/false
+          MinimumUid=1000
+
+          [Wayland]
+          # Enable Wayland sessions
+          EnableHiDPI=true
+
+          [X11]
+          # X11 display server command
+          ServerCommand=/usr/bin/X
+          # Minimum VT number
+          MinimumVT=1
+
+    - name: Install Catppuccin SDDM theme (if selected)
+      block:
+        - name: Check if catppuccin theme exists
+          ansible.builtin.stat:
+            path: /usr/share/sddm/themes/catppuccin
+          register: catppuccin_theme
+
+        - name: Install catppuccin SDDM theme from AUR
+          community.general.pacman:
+            name: sddm-theme-catppuccin-git
+            state: present
+          become: true
+          become_user: "{{ arch_user }}"
+          when: not catppuccin_theme.stat.exists and arch_sddm_theme == "catppuccin"
+      when: arch_sddm_theme == "catppuccin"
+
+    - name: Create custom SDDM theme directory
+      ansible.builtin.file:
+        path: /usr/share/sddm/themes/custom
+        state: directory
+        mode: "0755"
+      when: arch_sddm_theme == "custom"
+
+    - name: Deploy Xsetup script
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../../files/sddm-theme-material-you/Xsetup"
+        dest: /usr/share/sddm/scripts/Xsetup
+        mode: "0755"
+      when: arch_sddm_theme == "material-you"
+
+    - name: Enable SDDM service
+      ansible.builtin.systemd:
+        name: sddm
+        enabled: true
+        state: started
+  when: arch_display_manager == "sddm"
+
+- name: Configure Ly
+  block:
+    - name: Configure Ly
+      ansible.builtin.copy:
+        dest: /etc/ly/config.ini
+        content: |
+          [general]
+          # Terminal to use (tty1-tty63)
+          vt = 1
+          # Enable numlock
+          numlock = true
+          # Animation
+          animation = true
+          # Animation speed (1-100)
+          animation_speed = 50
+          # Background color (hex)
+          bg = "#1e1e2e"
+          # Foreground color (hex)
+          fg = "#cdd6f4"
+          # Primary color (hex)
+          primary = "#89b4fa"
+          # Error color (hex)
+          error = "#f38ba8"
+          # Border radius
+          border_radius = 12
+          # Font
+          font = "JetBrains Mono Nerd Font 14"
+          # Hide empty inputs
+          hide_empty = true
+          # Auto-login user
+          # auto_login = "{{ arch_user }}"
+
+    - name: Enable Ly service
+      ansible.builtin.systemd:
+        name: ly
+        enabled: true
+        state: started
+  when: arch_display_manager == "ly"
+
+- name: Configure GDM
+  block:
+    - name: Configure GDM for Wayland
+      ansible.builtin.copy:
+        dest: /etc/gdm/custom.conf
+        content: |
+          [daemon]
+          WaylandEnable=true
+          AutomaticLoginEnable=false
+          AutomaticLogin={{ arch_user }}
+
+    - name: Enable GDM service
+      ansible.builtin.systemd:
+        name: gdm
+        enabled: true
+        state: started
+  when: arch_display_manager == "gdm"
+
+- name: Configure auto-login (no display manager)
+  block:
+    - name: Create getty override for auto-login
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/getty@{{ arch_autologin_tty }}.service.d/autologin.conf
+        content: |
+          [Service]
+          ExecStart=
+          ExecStart=-/usr/bin/agetty --autologin {{ arch_autologin_user }} --noclear %I $TERM
+        mode: "0644"
+
+    - name: Create user systemd service for awesomewm session
+      ansible.builtin.copy:
+        dest: "{{ ansible_env.HOME }}/.config/systemd/user/awesomewm-session.service"
+        content: |
+          [Unit]
+          Description=awesomewm Wayland Session
+          After=graphical-session.target
+          Wants=graphical-session.target
+
+          [Service]
+          Type=simple
+          ExecStart=/usr/local/bin/awesomewm-session
+          Environment=XDG_SESSION_TYPE=wayland
+          Environment=XDG_CURRENT_DESKTOP=awesome
+          Environment=XDG_SESSION_DESKTOP=awesome
+          Restart=on-failure
+          RestartSec=5
+
+          [Install]
+          WantedBy=wayland-session.target
+      become: false
+
+    - name: Enable auto-login getty
+      ansible.builtin.systemd:
+        name: "getty@{{ arch_autologin_tty }}"
+        enabled: true
+        state: started
+
+    - name: Enable user awesomewm session
+      ansible.builtin.systemd:
+        name: awesomewm-session
+        enabled: true
+        state: started
+        scope: user
+      become: false
+      environment:
+        XDG_RUNTIME_DIR: "/run/user/{{ ansible_user_uid }}"
+  when: arch_display_manager == "auto-login"
+
+- name: Disable conflicting display managers
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    enabled: false
+    state: stopped
+  loop:
+    - sddm
+    - ly
+    - gdm
+    - lightdm
+    - lxdm
+  when:
+    - arch_display_manager != "sddm"
+    - arch_display_manager != "ly"
+    - arch_display_manager != "gdm"
+  loop_control:
+    label: "{{ item }} (disable)"

@@ -1,0 +1,107 @@
+---
+# AUR role: Install yay/paru and AUR packages
+
+- name: Check if yay is installed
+  ansible.builtin.command: which yay
+  register: yay_check
+  changed_when: false
+  failed_when: false
+
+- name: Check if paru is installed
+  ansible.builtin.command: which paru
+  register: paru_check
+  changed_when: false
+  failed_when: false
+
+- name: Install yay from AUR (if neither yay nor paru present)
+  block:
+    - name: Install base-devel and git for building
+      community.general.pacman:
+        name:
+          - base-devel
+          - git
+        state: present
+        extra_args: "--needed --noconfirm"
+
+    - name: Create temporary build directory
+      ansible.builtin.tempfile:
+        state: directory
+        prefix: yay-build-
+      register: yay_build_dir
+
+    - name: Clone yay repository
+      ansible.builtin.git:
+        repo: "https://aur.archlinux.org/yay.git"
+        dest: "{{ yay_build_dir.path }}"
+        version: master
+
+    - name: Build and install yay
+      ansible.builtin.command: makepkg -si --noconfirm
+      args:
+        chdir: "{{ yay_build_dir.path }}"
+      become: true
+      become_user: "{{ arch_user }}"
+
+    - name: Clean up build directory
+      ansible.builtin.file:
+        path: "{{ yay_build_dir.path }}"
+        state: absent
+  when: yay_check.rc != 0 and paru_check.rc != 0
+
+- name: Install paru from AUR (alternative, preferred if specified)
+  block:
+    - name: Install base-devel and git for building
+      community.general.pacman:
+        name:
+          - base-devel
+          - git
+        state: present
+        extra_args: "--needed --noconfirm"
+
+    - name: Create temporary build directory
+      ansible.builtin.tempfile:
+        state: directory
+        prefix: paru-build-
+      register: paru_build_dir
+
+    - name: Clone paru repository
+      ansible.builtin.git:
+        repo: "https://aur.archlinux.org/paru-bin.git"
+        dest: "{{ paru_build_dir.path }}"
+        version: master
+
+    - name: Build and install paru
+      ansible.builtin.command: makepkg -si --noconfirm
+      args:
+        chdir: "{{ paru_build_dir.path }}"
+      become: true
+      become_user: "{{ arch_user }}"
+
+    - name: Clean up build directory
+      ansible.builtin.file:
+        path: "{{ paru_build_dir.path }}"
+        state: absent
+  when: false  # Set to true to use paru instead of yay
+
+- name: Determine AUR helper command
+  ansible.builtin.set_fact:
+    aur_helper: "{{ 'paru' if paru_check.rc == 0 else 'yay' }}"
+
+- name: Install AUR packages
+  community.general.pacman:
+    name: "{{ arch_packages_aur }}"
+    state: present
+    extra_args: "--needed --noconfirm"
+  become: true
+  become_user: "{{ arch_user }}"
+  environment:
+    PATH: "/usr/bin:{{ ansible_env.HOME }}/.local/bin:{{ ansible_env.PATH }}"
+  register: aur_install
+
+- name: Clean AUR cache (optional)
+  ansible.builtin.command: "{{ aur_helper }} -Sc --noconfirm"
+  become: true
+  become_user: "{{ arch_user }}"
+  changed_when: false
+  failed_when: false
+  when: aur_install.changed

@@ -1,0 +1,23 @@
+#!/bin/sh
+# Xsetup - run as root before the login dialog appears
+
+# Set cursor theme
+export XCURSOR_THEME=bibata-cursor-theme
+export XCURSOR_SIZE=24
+
+# Set DPI for better scaling
+xrandr --dpi 96 2>/dev/null || true
+
+# Disable DPMS (screen blanking) during login
+xset -dpms 2>/dev/null || true
+xset s off 2>/dev/null || true
+
+# Set root window color (fallback)
+xsetroot -solid "#101012" 2>/dev/null || true
+
+# Load Xresources if exists
+[ -f /etc/X11/xinit/.Xresources ] && xrdb -merge /etc/X11/xinit/.Xresources 2>/dev/null || true
+[ -f /etc/sddm/Xresources ] && xrdb -merge /etc/sddm/Xresources 2>/dev/null || true
+
+# Start compositor for transparency effects (optional)
+# picom --config /etc/sddm/picom.conf -b 2>/dev/null || true

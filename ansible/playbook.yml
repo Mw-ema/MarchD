@@ -1,0 +1,65 @@
+---
+# arch-setup main playbook
+# Run: ansible-playbook playbook.yml --ask-become-pass
+# Dry-run: ansible-playbook playbook.yml --check --diff
+
+- name: Configure Arch Linux with awesomewm
+  hosts: localhost
+  connection: local
+  gather_facts: true
+  become: true
+  vars_files:
+    - group_vars/all.yml
+
+  pre_tasks:
+    - name: Ensure pacman keyring is initialized
+      ansible.builtin.command: pacman-key --init
+      changed_when: false
+      failed_when: false
+
+    - name: Populate Arch Linux keyring
+      ansible.builtin.command: pacman-key --populate archlinux
+      changed_when: false
+      failed_when: false
+
+    - name: Update package database
+      community.general.pacman:
+        update_cache: true
+      register: pacman_update
+
+  roles:
+    # Base system: packages, user, sudo, shell, services
+    - role: base
+      tags: base
+
+    # AUR helper (yay) and AUR packages
+    - role: aur
+      tags: aur
+
+    # awesomewm window manager + config
+    - role: awesomewm
+      tags: awesomewm
+
+    # Display manager (SDDM)
+    - role: display-manager
+      tags: display-manager
+
+    # Dotfiles deployment via stow
+    - role: dotfiles
+      tags: dotfiles
+
+  post_tasks:
+    - name: Summary
+      ansible.builtin.debug:
+        msg:
+          - "arch-setup complete!"
+          - "User: {{ arch_user }}"
+          - "Shell: {{ arch_shell }}"
+          - "Display Manager: {{ arch_display_manager }}"
+          - "Dotfiles: {{ arch_dotfiles_repo }}"
+          - ""
+          - "Next steps:"
+          - "  - Reboot: sudo reboot"
+          - "  - SDDM will start automatically on boot"
+          - "  - Log in and enjoy awesomewm!"
+      tags: always

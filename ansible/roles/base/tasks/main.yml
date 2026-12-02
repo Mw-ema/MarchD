@@ -1,0 +1,184 @@
+---
+# Base role: system packages, user, sudo, shell, locale, services
+
+- name: Install official repository packages
+  community.general.pacman:
+    name: "{{ arch_packages_official }}"
+    state: present
+    extra_args: "--needed --noconfirm"
+  register: pacman_install
+
+- name: Configure locale
+  ansible.builtin.lineinfile:
+    path: /etc/locale.gen
+    regexp: "^#?{{ arch_locale }}"
+    line: "{{ arch_locale }} UTF-8"
+  notify: Generate locale
+
+- name: Set system locale
+  ansible.builtin.copy:
+    dest: /etc/locale.conf
+    content: |
+      LANG={{ arch_locale }}
+      LC_COLLATE=C
+  notify: Generate locale
+
+- name: Set timezone
+  ansible.builtin.file:
+    src: "/usr/share/zoneinfo/{{ arch_timezone }}"
+    dest: /etc/localtime
+    state: link
+    force: true
+
+- name: Set keyboard layout (vconsole)
+  ansible.builtin.copy:
+    dest: /etc/vconsole.conf
+    content: |
+      KEYMAP={{ arch_keyboard_layout }}
+      FONT=ter-132n
+
+- name: Configure hostname
+  ansible.builtin.hostname:
+    name: "{{ inventory_hostname }}"
+  when: inventory_hostname != "localhost"
+
+- name: Update /etc/hosts
+  ansible.builtin.lineinfile:
+    path: /etc/hosts
+    regexp: "^127\\.0\\.1\\.1"
+    line: "127.0.1.1\t{{ inventory_hostname }}.localdomain\t{{ inventory_hostname }}"
+  when: inventory_hostname != "localhost"
+
+- name: Ensure user exists
+  ansible.builtin.user:
+    name: "{{ arch_user }}"
+    comment: "{{ arch_fullname }}"
+    groups: "wheel,video,audio,storage,network,lp,scanner,power,docker"
+    shell: "/usr/bin/{{ arch_shell }}"
+    create_home: true
+    append: true
+  register: user_created
+
+- name: Set user password (prompt if new user)
+  ansible.builtin.command: passwd {{ arch_user }}
+  when: user_created.changed
+  changed_when: false
+  failed_when: false
+
+- name: Configure sudo for wheel group
+  ansible.builtin.copy:
+    dest: /etc/sudoers.d/99-wheel
+    content: |
+      %wheel ALL=(ALL:ALL) ALL
+      # Uncomment for passwordless sudo:
+      # %wheel ALL=(ALL:ALL) NOPASSWD: ALL
+    mode: "0440"
+    validate: "visudo -cf %s"
+
+- name: Set default shell for user
+  ansible.builtin.command: chsh -s /usr/bin/{{ arch_shell }} {{ arch_user }}
+  changed_when: false
+
+- name: Configure pacman.conf
+  ansible.builtin.blockinfile:
+    path: /etc/pacman.conf
+    block: |
+      # arch-setup managed
+      Color
+      ParallelDownloads = {{ arch_pacman_parallel_downloads }}
+      VerbosePkgLists
+    marker: "# {mark} arch-setup pacman config"
+  notify: Update pacman database
+
+- name: Enable multilib repository
+  ansible.builtin.lineinfile:
+    path: /etc/pacman.conf
+    regexp: "^#\\[multilib\\]"
+    line: "[multilib]"
+  notify: Update pacman database
+
+- name: Enable multilib Include
+  ansible.builtin.lineinfile:
+    path: /etc/pacman.conf
+    regexp: "^#Include = /etc/pacman.d/mirrorlist"
+    line: "Include = /etc/pacman.d/mirrorlist"
+    state: present
+  notify: Update pacman database
+
+- name: Create user directories
+  ansible.builtin.file:
+    path: "{{ ansible_env.HOME }}/{{ item }}"
+    state: directory
+    owner: "{{ arch_user }}"
+    group: "{{ arch_user }}"
+    mode: "0755"
+  loop:
+    - .local/bin
+    - .local/share/fonts
+    - .config/systemd/user
+    - Projects
+    - Downloads
+    - Pictures/Screenshots
+    - .ssh
+  become: false
+
+- name: Set SSH directory permissions
+  ansible.builtin.file:
+    path: "{{ ansible_env.HOME }}/.ssh"
+    mode: "0700"
+    owner: "{{ arch_user }}"
+    group: "{{ arch_user }}"
+  become: false
+
+- name: Enable system services
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+  loop: "{{ arch_services_system }}"
+
+- name: Enable user services
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+    scope: user
+  loop: "{{ arch_services_user }}"
+  become: false
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ ansible_user_uid }}"
+
+- name: Add user to docker group
+  ansible.builtin.user:
+    name: "{{ arch_user }}"
+    groups: docker
+    append: true
+
+- name: Configure reflector for mirror updates (optional)
+  ansible.builtin.copy:
+    dest: /etc/xdg/reflector/reflector.conf
+    content: |
+      --protocol https
+      --country US,CA
+      --latest 20
+      --sort rate
+      --save /etc/pacman.d/mirrorlist
+  when: false  # Set to true to enable
+
+- name: Update pacman database after config changes
+  community.general.pacman:
+    update_cache: true
+  when: pacman_install.changed
+
+- name: Install xdg-user-dirs and update
+  ansible.builtin.command: xdg-user-dirs-update
+  become: false
+  changed_when: false
+
+- name: Set fish as default shell for user (if fish)
+  ansible.builtin.shell: |
+    if ! grep -q "^fish$" /etc/shells; then
+      echo "/usr/bin/fish" | sudo tee -a /etc/shells
+    fi
+  when: arch_shell == "fish"
+  changed_when: false

@@ -1,0 +1,124 @@
+---
+# awesomewm role: Install awesomewm and deploy configuration
+
+- name: Ensure awesomewm and dependencies are installed
+  community.general.pacman:
+    name:
+      - awesome
+      - lua51-lgi
+      - lua51-gobject
+    state: present
+    extra_args: "--needed --noconfirm"
+
+- name: Create awesomewm config directories
+  ansible.builtin.file:
+    path: "{{ ansible_env.HOME }}/.config/awesome/{{ item }}"
+    state: directory
+    owner: "{{ arch_user }}"
+    group: "{{ arch_user }}"
+    mode: "0755"
+  loop:
+    - themes
+    - widgets
+    - layouts
+    - signals
+    - rules
+  become: false
+
+- name: Deploy awesomewm config from dotfiles (handled by dotfiles role via stow)
+  ansible.builtin.debug:
+    msg: "awesomewm config deployed via dotfiles role (stow awesome -> ~/.config/awesome)"
+
+- name: Create awesomewm desktop entry for SDDM/GDM
+  ansible.builtin.copy:
+    dest: /usr/share/wayland-sessions/awesome.desktop
+    content: |
+      [Desktop Entry]
+      Name=awesome
+      Comment=Highly configurable framework window manager
+      Exec=awesome
+      Type=Application
+      DesktopNames=awesome
+    mode: "0644"
+
+- name: Create awesomewm X11 desktop entry
+  ansible.builtin.copy:
+    dest: /usr/share/xsessions/awesome.desktop
+    content: |
+      [Desktop Entry]
+      Name=awesome
+      Comment=Highly configurable framework window manager
+      Exec=awesome
+      Type=Application
+      DesktopNames=awesome
+    mode: "0644"
+
+- name: Ensure awesomewm can start (test config syntax)
+  ansible.builtin.command: awesome -k
+  become: true
+  become_user: "{{ arch_user }}"
+  environment:
+    HOME: "{{ ansible_env.HOME }}"
+    XDG_RUNTIME_DIR: "/run/user/{{ ansible_user_uid }}"
+    XDG_CONFIG_HOME: "{{ ansible_env.HOME }}/.config"
+  register: awesome_config_test
+  changed_when: false
+  failed_when: awesome_config_test.rc != 0 and "'syntax' not in awesome_config_test.stderr"
+
+- name: Install awesomewm-session script for auto-login
+  ansible.builtin.copy:
+    dest: /usr/local/bin/awesomewm-session
+    content: |
+      #!/bin/sh
+      # awesomewm session starter for auto-login
+      export XDG_CURRENT_DESKTOP=awesome
+      export XDG_SESSION_DESKTOP=awesome
+      export XDG_SESSION_TYPE=wayland
+      export XDG_CONFIG_HOME="$HOME/.config"
+      export XDG_CACHE_HOME="$HOME/.cache"
+      export XDG_DATA_HOME="$HOME/.local/share"
+      export XDG_STATE_HOME="$HOME/.local/state"
+
+      # Start pipewire if not running
+      systemctl --user import-environment DISPLAY WAYLAND_DISPLAY XDG_CURRENT_DESKTOP
+      systemctl --user start pipewire pipewire-pulse wireplumber 2>/dev/null || true
+
+      # Set cursor theme
+      export XCURSOR_THEME=bibata-cursor-theme
+      export XCURSOR_SIZE=24
+
+      # Start MPD for music widget
+      systemctl --user start mpd 2>/dev/null || true
+
+      # Start awesomewm
+      exec awesome
+    mode: "0755"
+
+- name: Create autostart directory for user
+  ansible.builtin.file:
+    path: "{{ ansible_env.HOME }}/.config/autostart"
+    state: directory
+    owner: "{{ arch_user }}"
+    group: "{{ arch_user }}"
+    mode: "0755"
+  become: false
+
+- name: Add awesomewm autostart applications
+  ansible.builtin.copy:
+    dest: "{{ ansible_env.HOME }}/.config/autostart/{{ item.name }}.desktop"
+    content: |
+      [Desktop Entry]
+      Type=Application
+      Name={{ item.name }}
+      Exec={{ item.exec }}
+      X-GNOME-Autostart-enabled=true
+    owner: "{{ arch_user }}"
+    group: "{{ arch_user }}"
+    mode: "0644"
+  become: false
+  loop:
+    - name: "Polkit Agent"
+      exec: "/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1"
+    - name: "Gnome Keyring"
+      exec: "gnome-keyring-daemon --start --components=secrets"
+  when: false  # Enable if not using dotfiles for autostart

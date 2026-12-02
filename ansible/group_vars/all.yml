@@ -1,0 +1,230 @@
+---
+# arch-setup configuration — EDIT THIS FILE
+# All customization happens here. No need to touch role files.
+
+# =============================================================================
+# USER & SYSTEM
+# =============================================================================
+arch_user: "muema"                    # Your username (must exist or will be created)
+arch_fullname: "Muema"                # Full name for user account
+arch_shell: "fish"                    # Default shell: fish, zsh, bash
+arch_timezone: "UTC"                  # Timezone (e.g., America/New_York, Europe/London)
+arch_locale: "en_US.UTF-8"            # System locale
+arch_keyboard_layout: "us"            # Keyboard layout (vconsole)
+
+# =============================================================================
+# DOTFILES REPOSITORY
+# =============================================================================
+# Using saimoomedits dotfiles structure: https://github.com/saimoomedits/dotfiles
+arch_dotfiles_repo: "https://github.com/saimoomedits/dotfiles"
+arch_dotfiles_branch: "main"
+arch_dotfiles_dest: "{{ ansible_env.HOME }}/.dotfiles"
+# Directories in dotfiles repo to stow (symlink to ~/.config, ~/, etc.)
+arch_dotfiles_stow_dirs:
+  - awesome          # ~/.config/awesome/ (rc.lua, theme, layout, etc.)
+  - alacritty        # ~/.config/alacritty/
+  - fish             # ~/.config/fish/
+  - gtk-3.0          # ~/.config/gtk-3.0/
+  - mpDris2          # ~/.config/mpDris2/
+  - zathura          # ~/.config/zathura/
+  - scripts          # ~/.local/bin/ (from extras/scripts if exists)
+  - fonts            # ~/.local/share/fonts/ (from extras/fonts if exists)
+
+# =============================================================================
+# OFFICIAL REPOSITORY PACKAGES
+# =============================================================================
+arch_packages_official:
+  # --- Window Manager & Wayland ---
+  - awesome
+  - alacritty                    # Terminal (used by dotfiles)
+  - rofi-wayland
+  - swaybg
+  - swaylock
+  - swayidle
+  - wl-clipboard
+  - xdg-desktop-portal-wlr
+  - xdg-desktop-portal-gtk
+  - polkit-gnome                 # For authentication dialogs
+
+  # --- Terminal & Shell ---
+  - fish
+  - starship
+  - zoxide
+  - fzf
+  - bat
+  - eza
+  - fd
+  - ripgrep
+  - lazygit
+  - btop
+  - htop
+
+  # --- Editor & Development ---
+  - neovim
+  - git
+  - github-cli
+  - docker
+  - docker-compose
+
+  # --- Graphics & Media ---
+  - firefox
+  - mpv
+  - imv
+  - grim
+  - slurp
+  - wf-recorder
+  - pavucontrol
+  - pipewire
+  - pipewire-pulse
+  - pipewire-alsa
+  - wireplumber
+  - libva
+  - libva-mesa-driver
+  - mesa
+  - vulkan-radeon                # Change to vulkan-intel / nvidia for your GPU
+  - mesa-vdpau
+
+  # --- Fonts (Material You / dotfiles requirements) ---
+  - noto-fonts
+  - noto-fonts-emoji
+  - noto-fonts-cjk
+  - ttf-jetbrains-mono-nerd
+  - ttf-firacode-nerd
+  - adobe-source-code-pro-fonts
+  - ttf-roboto                   # Required by dotfiles theme
+  - ttf-material-icons           # Material Icons for UI
+  - ttf-material-design-icons    # Material Design Icons
+
+  # --- Utilities ---
+  - stow
+  - unzip
+  - p7zip
+  - rsync
+  - openssh
+  - networkmanager
+  - network-manager-applet
+  - bluez
+  - bluez-utils
+  - blueman
+  - udiskie
+  - thunar
+  - thunar-volman
+  - gvfs
+  - gvfs-mtp
+  - file-roller
+  - gnome-keyring
+  - libsecret
+  - xdg-utils
+  - xdg-user-dirs
+  - brightnessctl
+  - playerctl
+  - pamixer
+  - wtype
+  - ydotool
+  - mpd                          # For mpDris2
+  - mpc                          # MPD client
+  - ncmpcpp                      # MPD TUI client (used in dotfiles)
+
+  # --- Printing (optional) ---
+  - cups
+  - cups-pdf
+  - system-config-printer
+
+  # --- Zathura (document viewer from dotfiles) ---
+  - zathura
+  - zathura-pdf-mupdf
+  - zathura-djvu
+  - zathura-ps
+  - zathura-cb
+
+# =============================================================================
+# AUR PACKAGES
+# =============================================================================
+arch_packages_aur:
+  # --- AUR Helper ---
+  - paru-bin                     # Fast AUR helper (Rust)
+
+  # --- Applications ---
+  - visual-studio-code-bin
+  - vesktop-bin                  # Discord client
+  - spotify-launcher
+  - obsidian
+  - 1password                    # or 1password-beta
+  - protonvpn-gtk-app
+
+  # --- Fonts ---
+  - nerd-fonts-jetbrains-mono
+  - nerd-fonts-fira-code
+  - ttf-material-icons-git       # Material Icons Round/Outlined
+
+  # --- Themes & Eye Candy ---
+  - catppuccin-gtk-theme-mocha
+  - catppuccin-cursors-mocha
+  - bibata-cursor-theme
+
+  # --- Utilities ---
+  - downgrade
+  - timeshift-autosnap
+  - grub-btrfs
+  - inotify-tools
+  - wl-clipboard-history
+  - mpdris2                      # MPD MPRIS bridge (for dotfiles music widget)
+  - python-mpd2                  # Python MPD library
+
+  # --- awesomewm extras ---
+  - awesome-git                  # Bleeding edge (optional, comment for stable)
+  - lain-git                     # AwesomeWM layouts/widgets library
+  - vicious-git                  # AwesomeWM widgets
+  - bling-git                    # AwesomeWM widget library (for tag preview, task preview, etc.)
+
+# =============================================================================
+# DISPLAY MANAGER
+# =============================================================================
+# Options: sddm, ly, gdm, auto-login
+arch_display_manager: "sddm"
+
+# SDDM theme: material-you (custom), breeze, catppuccin, sugar-candy, etc.
+arch_sddm_theme: "material-you"   # Custom Material You theme
+
+# Auto-login settings (used if arch_display_manager == "auto-login")
+arch_autologin_tty: "tty1"
+arch_autologin_user: "{{ arch_user }}"
+
+# =============================================================================
+# SERVICES TO ENABLE
+# =============================================================================
+arch_services_system:
+  - NetworkManager
+  - bluetooth
+  - docker
+  - cups
+  - systemd-timesyncd
+  - fstrim.timer
+  - mpd                          # Enable MPD for music widget
+
+arch_services_user:
+  - pipewire
+  - pipewire-pulse
+  - wireplumber
+  - mpd                          # User-level MPD
+
+# =============================================================================
+# KERNEL & BOOT (informational — not configured by playbook)
+# =============================================================================
+arch_kernel: "linux"              # linux, linux-lts, linux-zen, linux-hardened
+arch_bootloader: "systemd-boot"   # systemd-boot, grub, refind
+
+# =============================================================================
+# GPU DRIVERS (choose one)
+# =============================================================================
+# AMD: mesa, vulkan-radeon, libva-mesa-driver, mesa-vdpau (already in packages)
+# Intel: mesa, vulkan-intel, intel-media-driver, libva-intel-driver
+# NVIDIA: nvidia, nvidia-utils, nvidia-settings, libva-nvidia-driver
+arch_gpu_driver: "amd"            # amd, intel, nvidia
+
+# =============================================================================
+# ADVANCED: PACMAN HOOKS & CONFIG
+# =============================================================================
+arch_pacman_parallel_downloads: 5
+arch_pacman_color: true
+arch_pacman_verbose_pkg_lists: true
