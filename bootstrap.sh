@@ -56,14 +56,35 @@ else
     git -C "${SETUP_DIR}" pull --ff-only
 fi
 
+# Ensure ansible.cfg is correct (fix for deprecated callback_whitelist)
+log_info "Ensuring ansible.cfg is up to date..."
+cat > "${PLAYBOOK_DIR}/ansible.cfg" << 'EOF'
+[defaults]
+inventory = localhost,
+host_key_checking = False
+retry_files_enabled = False
+stdout_callback = yaml
+collections_paths = ~/.ansible/collections:/usr/share/ansible/collections
+roles_path = roles
+
+[privilege_escalation]
+become = True
+become_method = sudo
+become_flags = -H
+
+[ssh_connection]
+pipelining = True
+control_path = ~/.ansible/cp/%%h-%%r
+EOF
+
 # Install Ansible collections
 log_info "Installing Ansible collections..."
 ansible-galaxy collection install -r "${PLAYBOOK_DIR}/requirements.yml" --force
 
-# Run playbook
+# Run playbook (suppress cryptography deprecation warning)
 log_info "Running Ansible playbook..."
 cd "${PLAYBOOK_DIR}"
-ansible-playbook playbook.yml --ask-become-pass "$@"
+PYTHONWARNINGS="ignore::CryptographyDeprecationWarning" ansible-playbook playbook.yml --ask-become-pass "$@"
 
 log_ok "Setup complete! Reboot to start your new environment."
 log_info "If using SDDM: systemctl enable --now sddm"
